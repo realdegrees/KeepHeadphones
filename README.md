@@ -6,13 +6,9 @@ The game takes your headphones off in any vehicle that has a radio and switches
 to the vehicle's radio. With this mod they stay on, the way they already do on
 scooters and bikes, and you can swap between the two while you drive.
 
-| Headphones | In a vehicle with a radio |
-| --- | --- |
-| On | Your music keeps playing, the vehicle radio is off |
-| Off | The vehicle radio comes on |
-
-- Headphones stay on when you get in.
+- Headphones stay on when you get in, and your music keeps playing.
 - You can put them on and take them off while seated.
+- The vehicle radio is off while you wear them and comes on when you take them off.
 
 ## Install
 
