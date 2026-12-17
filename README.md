@@ -1,3 +1,5 @@
+![KeepHeadphones](assets/banner.png)
+
 # KeepHeadphones
 
 Keep your headphones on when you get into a vehicle with a radio in GTA VI.
