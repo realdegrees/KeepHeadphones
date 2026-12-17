@@ -1,56 +1,35 @@
 # KeepHeadphones
 
-A GTA VI mod for [Vodka](https://github.com/skuza-oss/vodka) that lets you keep
-your headphones on in a car.
+Keep your headphones on when you get into a vehicle with a radio in GTA VI.
 
-In the unmodded game, getting into any vehicle with a radio takes your
-headphones off and switches you to the car radio. On scooters and bikes the
-headphones stay on. This mod gives cars the scooter behaviour.
+The game takes your headphones off in any vehicle that has a radio and switches
+to the vehicle's radio. With this mod they stay on, the way they already do on
+scooters and bikes, and you can swap between the two while you drive.
 
-## What it does
+| Headphones | In a vehicle with a radio |
+| --- | --- |
+| On | Your music keeps playing, the vehicle radio is off |
+| Off | The vehicle radio comes on |
 
-- Getting into a car with headphones on keeps them on, and the music keeps
-  playing with the usual headphone sound.
-- While you wear headphones in a car, the car radio is switched off.
-- Taking the headphones off in a car switches the car radio on.
-- Other vehicles and their radios are not affected.
-
-## Requirements
-
-- GTA VI build 1.0.2.1 running under Vodka
-- [VISE](https://github.com/letilav0/VISE) 0.7.1 or newer
-
-On any other game build the mod detects the mismatch and stays inactive.
+- Headphones stay on when you get in.
+- You can put them on and take them off while seated.
+- The station carries over both ways, so the music does not change when you swap.
 
 ## Install
 
-1. Download `KeepHeadphones.asi` from the
-   [releases](https://github.com/realdegrees/KeepHeadphones/releases).
+Needs [Vodka](https://github.com/skuza-oss/vodka) with
+[VISE](https://github.com/letilav0/VISE) 0.7.1 or newer, game build 1.0.2.1.
+
+1. Download `KeepHeadphones.asi` from [Releases](https://github.com/realdegrees/KeepHeadphones/releases).
 2. Put it in the `plugins` folder next to `vodka.exe`.
-3. Start the game. `vise.log` shows `keepheadphones: ready` when it loaded.
 
 To uninstall, delete the file.
 
-## Known issues
-
-- Headphones cannot be put on while you sit in a car. The game greys the item
-  out there. Put them on before you get in.
-
 ## Build
 
-Needs Visual Studio 2022 or newer, CMake 3.24 or newer and a checkout of VISE
-for its SDK headers.
+Visual Studio 2022 or newer, CMake 3.24 or newer, and a VISE checkout for its SDK headers.
 
 ```powershell
 cmake -S . -B build -A x64 -DVISE_SDK_INCLUDE_DIR=<path to VISE>/sdk/include
 cmake --build build --config Release
 ```
-
-The plugin is written to `build/Release/KeepHeadphones.asi`.
-
-## How it works
-
-The game asks one function whether a vehicle has a radio. The mod hooks that
-function through VISE and answers "no" for the vehicle you are in while you
-wear headphones, which is exactly the situation the game already handles for
-scooters.

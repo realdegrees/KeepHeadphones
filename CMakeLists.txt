@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(KeepHeadphones VERSION 0.1.0 LANGUAGES CXX)
+project(KeepHeadphones VERSION 1.0.0 LANGUAGES CXX)
 
 set(VISE_SDK_INCLUDE_DIR "" CACHE PATH "Path to VISE sdk/include")
 if(NOT EXISTS "${VISE_SDK_INCLUDE_DIR}/vise.hpp")
