@@ -13,7 +13,6 @@ scooters and bikes, and you can swap between the two while you drive.
 
 - Headphones stay on when you get in.
 - You can put them on and take them off while seated.
-- The station carries over both ways, so the music does not change when you swap.
 
 ## Install
 
