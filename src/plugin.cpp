@@ -22,31 +22,14 @@ constexpr uint8_t kWearingHeadphonesStart[] = {
 };
 constexpr uint64_t kPlayerVehicleRva = 0x0AB760C8u;
 constexpr uint64_t kPlayerPedRva = 0x0AB56E38u;
-constexpr uint64_t kRadioManagerRva = 0x0AB5CDF8u;
 constexpr uint64_t kNativeCaller = 0x04C0C379u;
 constexpr uint32_t kMenuScript = 0x5B5EEFFEu;
 constexpr uint64_t kMenuScriptPosition = 0x001A75B7u;
-constexpr uint64_t kRetuneFlagsRva = 0x019770A0u;
-constexpr uint64_t kPlayerRouteRva = 0x01977810u;
-constexpr uint64_t kBroadcastRetuneRva = 0x0246FB50u;
-constexpr uint64_t kEntityEmitterRva = 0x0183B4C0u;
-constexpr uint64_t kSendRetuneRva = 0x0173BD90u;
 
-constexpr uint32_t kRadioOff = 0x077E9145u;
 constexpr double kPollSeconds = 0.1;
 
 using HasRadio = bool(void* vehicle);
 using WearingHeadphones = bool();
-
-struct RetuneCommand {
-    void* station;
-    int32_t slot;
-    uint32_t flags;
-    int32_t source;
-    uint8_t first;
-    uint8_t second;
-};
-static_assert(sizeof(RetuneCommand) == 0x18);
 
 struct ModState {
     vise::Host host{nullptr};
@@ -59,8 +42,6 @@ struct ModState {
     uintptr_t image_size = 0;
     std::atomic<int> tls_slot{-1};
     double since_poll = 0.0;
-    uint32_t headphone_station = 0;
-    uint32_t vehicle_station = 0;
     bool vehicle_radio_on = false;
 };
 
@@ -149,66 +130,6 @@ void log_line(const char* line)
     g_mod.host.log(VISE_LOG_INFO, prefixed);
 }
 
-void* station_for(uint32_t hash)
-{
-    uintptr_t manager = 0;
-    int32_t count = 0;
-    if (!safe_read(g_mod.base + kRadioManagerRva, manager) || !safe_read(manager + 0x840u, count))
-        return nullptr;
-    for (int32_t i = 0; i < count && i < 256; ++i) {
-        uintptr_t station = 0, settings = 0;
-        uint32_t name = 0;
-        if (safe_read(manager + 0x40u + static_cast<uintptr_t>(i) * 8u, station) &&
-            safe_read(station + 0x360u, settings) && safe_read(settings + 0x08u, name) &&
-            name == hash)
-            return reinterpret_cast<void*>(station);
-    }
-    return nullptr;
-}
-
-int retune(void* entity, void* station)
-{
-    using RetuneFlags = void(uint32_t* out, int source, bool second);
-    using PlayerRoute = bool(void* entity, void* route);
-    using BroadcastRetune = void(void* route, RetuneCommand* command);
-    using EntityEmitter = void*(void* entity);
-    using SendRetune = void(void* emitter, RetuneCommand* command, bool immediate);
-    __try {
-        uint32_t flags = 0;
-        reinterpret_cast<RetuneFlags*>(g_mod.base + kRetuneFlagsRva)(&flags, 8, false);
-        alignas(16) uint64_t route[2] = {};
-        if (reinterpret_cast<PlayerRoute*>(g_mod.base + kPlayerRouteRva)(entity, route)) {
-            RetuneCommand command{station, -1, flags, 8, 0, 0};
-            reinterpret_cast<BroadcastRetune*>(g_mod.base + kBroadcastRetuneRva)(route, &command);
-            return 1;
-        }
-        void* emitter = reinterpret_cast<EntityEmitter*>(g_mod.base + kEntityEmitterRva)(entity);
-        if (emitter == nullptr)
-            return 0;
-        RetuneCommand command{station, -1, flags, 8, 1, 0};
-        reinterpret_cast<SendRetune*>(g_mod.base + kSendRetuneRva)(emitter, &command, false);
-        return 2;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return -1;
-    }
-}
-
-int carry_station(void* entity, uint8_t entity_type, uint32_t hash)
-{
-    uint8_t type = 0;
-    void* station = station_for(hash);
-    if (station == nullptr)
-        return -2;
-    if (!safe_read(reinterpret_cast<uintptr_t>(entity) + 0x30u, type) || type != entity_type)
-        return -3;
-    return retune(entity, station);
-}
-
-bool is_station(uint32_t station)
-{
-    return station != 0u && station != kRadioOff;
-}
-
 void VISE_CALL on_tick(void*, double dt_seconds)
 {
     if (!g_mod.host.has_natives())
@@ -240,29 +161,12 @@ void VISE_CALL on_tick(void*, double dt_seconds)
 
     if (!in_radio_vehicle) {
         g_mod.vehicle_radio_on = false;
-        g_mod.vehicle_station = 0u;
-        if (wearing && inv.call<bool>(natives::AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON))
-            g_mod.headphone_station =
-                inv.call<uint32_t>(natives::AUDIO::_GET_PLAYER_RADIO_STATION_HASH);
         return;
     }
 
-    if (changed && wearing) {
-        if (g_mod.vehicle_radio_on && is_station(g_mod.vehicle_station)) {
-            const int tuned = carry_station(*reinterpret_cast<void**>(g_mod.base + kPlayerPedRva),
-                                            3u, g_mod.vehicle_station);
-            const bool on = inv.call<bool>(natives::AUDIO::_TURN_PLAYER_RADIO_ON, true);
-            std::snprintf(line, sizeof(line), "headphones take station 0x%08X: tuned=%d on=%d",
-                          g_mod.vehicle_station, tuned, on);
-            log_line(line);
-        }
-    } else if (changed) {
-        int tuned = 0;
-        if (is_station(g_mod.headphone_station))
-            tuned = carry_station(player_vehicle(), 2u, g_mod.headphone_station);
+    if (changed && (!wearing || g_mod.vehicle_radio_on)) {
         const bool on = inv.call<bool>(natives::AUDIO::_TURN_PLAYER_RADIO_ON, true);
-        std::snprintf(line, sizeof(line), "vehicle radio takes station 0x%08X: tuned=%d on=%d",
-                      g_mod.headphone_station, tuned, on);
+        std::snprintf(line, sizeof(line), "%s radio on -> %d", wearing ? "headphone" : "vehicle", on);
         log_line(line);
     }
 
@@ -274,13 +178,8 @@ void VISE_CALL on_tick(void*, double dt_seconds)
             std::snprintf(line, sizeof(line), "vehicle radio off -> %d", ok);
             log_line(line);
         }
-        if (inv.call<bool>(natives::AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON))
-            g_mod.headphone_station =
-                inv.call<uint32_t>(natives::AUDIO::_GET_PLAYER_RADIO_STATION_HASH);
     } else {
         g_mod.vehicle_radio_on = vehicle_radio_on;
-        g_mod.vehicle_station =
-            inv.call<uint32_t>(natives::AUDIO::_GET_ENTITY_RADIO_STATION, vehicle);
     }
 }
 
@@ -298,7 +197,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return status;
     if (g_mod.host)
         return VISE_ERR_ALREADY_REGISTERED;
-    if (const auto status = vise::fill_info(info, "KeepHeadphones", "1.0.0", "realdegrees");
+    if (const auto status = vise::fill_info(info, "KeepHeadphones", "1.1.0", "realdegrees");
         status != VISE_OK)
         return status;
 
